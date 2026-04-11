@@ -9,9 +9,12 @@ Example usage:
 
 import argparse
 import json
-import os
 
-from src.attribution_agent.model_access import OpenAICompatibleModelClient
+from src.attribution_agent.model_access import (
+    ModelAccessError,
+    ModelConfig,
+    OpenAICompatibleModelClient,
+)
 from src.agent_team import (
     SequentialTeamOrchestrator,
     DataProbeSubAgent,
@@ -37,23 +40,19 @@ def main():
     args = parser.parse_args()
 
     # Initialize model client from environment
-    api_key = os.environ.get("OPENAI_API_KEY")
-    base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
-    model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-
-    if not api_key:
+    try:
+        model_client = OpenAICompatibleModelClient(ModelConfig.from_env())
+    except ModelAccessError as exc:
         print(
-            "Error: OPENAI_API_KEY environment variable must be set. "
-            "Did you forget to run:\n"
-            "  export OPENAI_API_KEY=your-key"
+            "Error: failed to initialize model client.\n"
+            f"{exc}\n"
+            "Required env vars:\n"
+            "  export OPENAI_API_KEY=your-key\n"
+            "Optional env vars:\n"
+            "  export OPENAI_BASE_URL=https://your-openai-compatible-endpoint/v1\n"
+            "  export OPENAI_MODEL=gpt-4o-mini"
         )
-        exit(1)
-
-    model_client = OpenAICompatibleModelClient(
-        api_key=api_key,
-        base_url=base_url,
-        model=model,
-    )
+        raise SystemExit(1)
 
     # Build the agent team
     print("Building agent team...")

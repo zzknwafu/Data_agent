@@ -43,10 +43,10 @@ class AnomalyDetectorSubAgent(BaseSubAgent):
             preliminary_obs = task.context.get("preliminary_observations", [])
 
             # Get trigger assessment (DETERMINISTIC CODE)
-            trigger_result = self.analyzer.overall_trigger_assessment(target_date)
+            trigger_result = self.analyzer.overall_trigger_assessment(target_date=target_date)
             target_date = trigger_result.get("target_date", target_date)
 
-            if not trigger_result["should_trigger"]:
+            if not trigger_result["triggered"]:
                 return SubAgentResult(
                     task_id=task.task_id,
                     role=self.role_name,

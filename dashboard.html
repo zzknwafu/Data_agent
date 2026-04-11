@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Agent - 每日归因分析报告</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f7fa;
+            color: #2c3e50;
+            line-height: 1.6;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+        }
+
+        .sidebar {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+
+        .sidebar h3 {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            color: #34495e;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 15px;
+            background: #667eea08;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .upload-area:hover {
+            background: #667eea15;
+        }
+
+        .upload-area input[type="file"] {
+            display: none;
+        }
+
+        .upload-label {
+            font-size: 0.9rem;
+            color: #667eea;
+            cursor: pointer;
+        }
+
+        .upload-hint {
+            font-size: 0.8rem;
+            color: #7f8c8d;
+            margin-top: 8px;
+        }
+
+        .result-list {
+            list-style: none;
+        }
+
+        .result-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 1px solid #e1e8ed;
+            transition: all 0.2s;
+        }
+
+        .result-item:hover {
+            background: #f0f4ff;
+            border-color: #667eea;
+        }
+
+        .result-item.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .result-date {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .result-time {
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+
+        .main-content {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            min-height: 500px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #7f8c8d;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .report-section {
+            margin-bottom: 30px;
+        }
+
+        .report-section h2 {
+            color: #667eea;
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .report-section h3 {
+            color: #34495e;
+            font-size: 1.2rem;
+            margin: 20px 0 10px;
+        }
+
+        .executive-summary {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+        }
+
+        .tab-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border-radius: 6px 6px 0 0;
+            background: transparent;
+            border: none;
+            font-size: 1rem;
+            color: #7f8c8d;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .tab.active {
+            color: #667eea;
+            background: #f0f4ff;
+            font-weight: 600;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .quality-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .quality-high {
+            background: #27ae6020;
+            color: #27ae60;
+            border: 1px solid #27ae60;
+        }
+
+        .quality-medium {
+            background: #f39c1220;
+            color: #f39c12;
+            border: 1px solid #f39c12;
+        }
+
+        .quality-low {
+            background: #e74c3c20;
+            color: #e74c3c;
+            border: 1px solid #e74c3c;
+        }
+
+        .completed-steps {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .step-tag {
+            background: #e8f4f8;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            color: #2980b9;
+        }
+
+        .report-content {
+            white-space: pre-wrap;
+            line-height: 1.8;
+        }
+
+        .missing-checks {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .missing-checks ul {
+            margin-left: 20px;
+        }
+
+        .success-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 4px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .success-yes {
+            background: #27ae6020;
+            color: #27ae60;
+            border: 1px solid #27ae60;
+        }
+
+        .success-no {
+            background: #e74c3c20;
+            color: #e74c3c;
+            border: 1px solid #e74c3c;
+        }
+
+        @media (max-width: 900px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                position: static;
+            }
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 30px 15px;
+            color: #7f8c8d;
+        }
+
+        .no-results p {
+            margin-top: 10px;
+            font-size: 0.9rem;
+        }
+
+        .clear-btn {
+            width: 100%;
+            padding: 8px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            cursor: pointer;
+            color: #6c757d;
+            margin-top: 10px;
+            font-size: 0.85rem;
+        }
+
+        .clear-btn:hover {
+            background: #e9ecef;
+            color: #495057;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <h1>📊 Data Agent 归因分析中心</h1>
+            <p>每日自动归因分析结果汇总，面向运营/算法/产品的多角色报告（静态版本）</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <h3>📁 上传 JSON 文件</h3>
+            <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                <input type="file" id="fileInput" accept=".json" multiple onchange="handleFiles(event)">
+                <div class="upload-label">点击选择或拖拽 JSON 文件</div>
+                <div class="upload-hint">支持同时选择多个文件</div>
+            </div>
+            <button class="clear-btn" onclick="clearAll()">清除所有</button>
+
+            <h3 style="margin-top: 20px;">📅 已加载结果</h3>
+            <ul id="resultList" class="result-list">
+                <div class="no-results">
+                    <p>暂无文件</p>
+                    <p>请上传分析结果 JSON 文件</p>
+                </div>
+            </ul>
+        </div>
+
+        <div class="main-content" id="mainContent">
+            <div id="loading" class="loading">
+                <p>👈 请从左侧上传分析结果 JSON 文件</p>
+                <p style="margin-top: 15px; font-size: 0.9rem;">文件仅在本地浏览器中打开，不会上传到任何服务器</p>
+            </div>
+            <div id="reportContent" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        let loadedResults = [];
+        let currentResult = null;
+
+        function handleFiles(event) {
+            const files = Array.from(event.target.files);
+
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        loadedResults.push({
+                            name: file.name,
+                            date: extractDate(file.name),
+                            data: data,
+                            loadedAt: new Date()
+                        });
+
+                        // Sort by date descending
+                        loadedResults.sort((a, b) => b.date.localeCompare(a.date));
+                        renderResultList();
+
+                        // Auto-load first file
+                        if (loadedResults.length === 1) {
+                            loadResult(0);
+                        }
+                    } catch (err) {
+                        alert(`文件 ${file.name} 解析失败: ${err.message}`);
+                    }
+                };
+                reader.readAsText(file);
+            });
+
+            // Clear input
+            event.target.value = '';
+        }
+
+        function extractDate(filename) {
+            // Try to extract date from filename (YYYY-MM-DD)
+            const dateMatch = filename.match(/\d{4}-\d{2}-\d{2}/);
+            if (dateMatch) {
+                return dateMatch[0];
+            }
+            // Return filename without extension
+            return filename.replace(/\.json$/, '');
+        }
+
+        function renderResultList() {
+            const listEl = document.getElementById('resultList');
+
+            if (loadedResults.length === 0) {
+                listEl.innerHTML = '<div class="no-results"><p>暂无文件</p><p>请上传分析结果 JSON 文件</p></div>';
+                return;
+            }
+
+            listEl.innerHTML = '';
+
+            loadedResults.forEach((result, index) => {
+                const item = document.createElement('li');
+                item.className = 'result-item' + (currentResult === index ? ' active' : '');
+                const loadedTime = result.loadedAt.toLocaleString();
+                item.innerHTML = `
+                    <div class="result-date">${result.date}</div>
+                    <div class="result-time">${result.name}</div>
+                `;
+                item.addEventListener('click', () => {
+                    document.querySelectorAll('.result-item').forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+                    loadResult(index);
+                });
+                listEl.appendChild(item);
+            });
+        }
+
+        function loadResult(index) {
+            currentResult = index;
+            const result = loadedResults[index];
+            renderReport(result.data);
+        }
+
+        function clearAll() {
+            if (confirm('确定要清除所有已加载的文件吗？')) {
+                loadedResults = [];
+                currentResult = null;
+                renderResultList();
+                document.getElementById('loading').style.display = 'block';
+                document.getElementById('reportContent').style.display = 'none';
+            }
+        }
+
+        // Handle drag and drop
+        document.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        document.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.json'));
+            if (files.length > 0) {
+                const event = { target: { files: files } };
+                handleFiles(event);
+            }
+        });
+
+        function renderReport(data) {
+            document.getElementById('loading').style.display = 'none';
+            const reportEl = document.getElementById('reportContent');
+            reportEl.style.display = 'block';
+
+            let html = '';
+
+            // Header with success status
+            const success = data.success || false;
+            html += `
+                <div class="report-section">
+                    <span class="success-badge ${success ? 'success-yes' : 'success-no'}">
+                        ${success ? '✅ 分析完成' : '❌ 分析未完成'}
+                    </span>
+                    ${data.completed_steps ? `
+                        <div class="completed-steps">
+                            ${data.completed_steps.map(step => `<span class="step-tag">${step}</span>`).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+
+            // Executive Summary
+            if (data.executive_summary) {
+                html += `
+                    <div class="report-section">
+                        <h2>📈 核心结论</h2>
+                        <div class="executive-summary">${escapeHtml(data.executive_summary)}</div>
+                    </div>
+                `;
+            }
+
+            // Reports by role (tabs)
+            if (data.reports && Object.keys(data.reports).length > 0) {
+                const roles = Object.keys(data.reports);
+
+                html += `<div class="report-section"><h2>📝 分角色报告</h2>`;
+                html += `<div class="tab-container">`;
+
+                roles.forEach((role, index) => {
+                    html += `<button class="tab ${index === 0 ? 'active' : ''}" onclick="switchTab('${role}')">${getRoleName(role)}</button>`;
+                });
+
+                html += `</div>`;
+
+                roles.forEach((role, index) => {
+                    const report = data.reports[role];
+                    html += `
+                        <div id="tab-${role}" class="tab-content ${index === 0 ? 'active' : ''}">
+                            <div class="report-content">${escapeHtml(report.content || JSON.stringify(report, null, 2))}</div>
+                        </div>
+                    `;
+                });
+
+                html += `</div>`;
+            }
+
+            // Quality Review
+            if (data.quality_review) {
+                const qr = data.quality_review;
+                const confidence = qr.overall_confidence || 0;
+                let qualityClass = 'quality-low';
+                if (confidence >= 8) qualityClass = 'quality-high';
+                else if (confidence >= 5) qualityClass = 'quality-medium';
+
+                html += `
+                    <div class="report-section">
+                        <h2>🔍 质量检查</h2>
+                        <span class="quality-badge ${qualityClass}">
+                            置信度: ${confidence}/10
+                        </span>
+                        <p><strong>分析完整性:</strong> ${qr.is_analysis_complete ? '✅ 完整' : '⚠️ 不完整'}</p>
+                        <p><strong>总结:</strong> ${escapeHtml(qr.review_summary || '')}</p>
+                        ${qr.missing_checks && qr.missing_checks.length > 0 ? `
+                            <div class="missing-checks">
+                                <strong>未完成检查项:</strong>
+                                <ul>
+                                    ${qr.missing_checks.map(check => `<li>${escapeHtml(check)}</li>`).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+
+            // Raw data (collapsible)
+            html += `
+                <div class="report-section">
+                    <details>
+                        <summary><h3 style="display: inline;">🔍 查看原始 JSON</h3></summary>
+                        <pre style="background: #f8f9fa; padding: 15px; border-radius: 4px; overflow-x: auto; margin-top: 10px; font-size: 0.85rem;">${escapeHtml(JSON.stringify(data, null, 2))}</pre>
+                    </details>
+                </div>
+            `;
+
+            reportEl.innerHTML = html;
+        }
+
+        function switchTab(role) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById(`tab-${role}`).classList.add('active');
+        }
+
+        function getRoleName(role) {
+            const roleNames = {
+                '运营': '👋 运营报告',
+                '算法': '🧮 算法报告',
+                '产品': '📦 产品报告'
+            };
+            return roleNames[role] || role;
+        }
+
+        function escapeHtml(text) {
+            if (typeof text !== 'string') {
+                text = JSON.stringify(text, null, 2);
+            }
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

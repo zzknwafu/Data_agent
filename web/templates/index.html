@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Agent - 每日归因分析报告</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f7fa;
+            color: #2c3e50;
+            line-height: 1.6;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+        }
+
+        .sidebar {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+
+        .sidebar h3 {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            color: #34495e;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .result-list {
+            list-style: none;
+        }
+
+        .result-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 1px solid #e1e8ed;
+            transition: all 0.2s;
+        }
+
+        .result-item:hover {
+            background: #f0f4ff;
+            border-color: #667eea;
+        }
+
+        .result-item.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .result-date {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .result-time {
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+
+        .main-content {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            min-height: 500px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #7f8c8d;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .report-section {
+            margin-bottom: 30px;
+        }
+
+        .report-section h2 {
+            color: #667eea;
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .report-section h3 {
+            color: #34495e;
+            font-size: 1.2rem;
+            margin: 20px 0 10px;
+        }
+
+        .executive-summary {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+        }
+
+        .tab-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border-radius: 6px 6px 0 0;
+            background: transparent;
+            border: none;
+            font-size: 1rem;
+            color: #7f8c8d;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .tab.active {
+            color: #667eea;
+            background: #f0f4ff;
+            font-weight: 600;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .quality-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .quality-high {
+            background: #27ae6020;
+            color: #27ae60;
+            border: 1px solid #27ae60;
+        }
+
+        .quality-medium {
+            background: #f39c1220;
+            color: #f39c12;
+            border: 1px solid #f39c12;
+        }
+
+        .quality-low {
+            background: #e74c3c20;
+            color: #e74c3c;
+            border: 1px solid #e74c3c;
+        }
+
+        .completed-steps {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .step-tag {
+            background: #e8f4f8;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            color: #2980b9;
+        }
+
+        .report-content {
+            white-space: pre-wrap;
+            line-height: 1.8;
+        }
+
+        .missing-checks {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .missing-checks ul {
+            margin-left: 20px;
+        }
+
+        .success-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 4px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .success-yes {
+            background: #27ae6020;
+            color: #27ae60;
+            border: 1px solid #27ae60;
+        }
+
+        .success-no {
+            background: #e74c3c20;
+            color: #e74c3c;
+            border: 1px solid #e74c3c;
+        }
+
+        @media (max-width: 900px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                position: static;
+            }
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 50px;
+            color: #7f8c8d;
+        }
+
+        .no-results p {
+            margin-top: 10px;
+        }
+
+        .upload-section {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            background: #667eea08;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 10px;
+        }
+
+        .upload-area:hover {
+            background: #667eea15;
+        }
+
+        .upload-area input[type="file"] {
+            display: none;
+        }
+
+        .upload-label {
+            font-size: 0.9rem;
+            color: #667eea;
+            cursor: pointer;
+        }
+
+        .upload-hint {
+            font-size: 0.75rem;
+            color: #7f8c8d;
+            margin-top: 6px;
+        }
+
+        .date-input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            margin-top: 8px;
+        }
+
+        .upload-btn {
+            width: 100%;
+            padding: 10px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+
+        .upload-btn:hover {
+            background: #5568d3;
+        }
+
+        .upload-btn:disabled {
+            background: #a0a8d3;
+            cursor: not-allowed;
+        }
+
+        .delete-btn {
+            float: right;
+            padding: 2px 8px;
+            font-size: 0.75rem;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            opacity: 0.8;
+        }
+
+        .delete-btn:hover {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <h1>📊 Data Agent 归因分析中心</h1>
+            <p>上传CSV → 自动分析 → 展示结果，完整归因分析工作流</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <div class="upload-section">
+                <h3>📤 上传 CSV 分析</h3>
+                <div class="upload-area" onclick="document.getElementById('csvFileInput').click()">
+                    <input type="file" id="csvFileInput" accept=".csv" onchange="handleFileSelect(event)">
+                    <div class="upload-label" id="fileLabel">点击选择 CSV 文件</div>
+                </div>
+                <div class="upload-hint">或拖拽文件到此处</div>
+                <input type="text" id="targetDateInput" class="date-input" placeholder="目标日期 (YYYY-MM-DD，自动提取留空)">
+                <button class="upload-btn" id="uploadBtn" onclick="uploadAndAnalyze()" disabled>选择文件...</button>
+                <div id="uploadStatus" style="margin-top: 8px; font-size: 0.8rem; display: none;"></div>
+            </div>
+
+            <h3>📅 历史结果</h3>
+            <ul id="resultList" class="result-list">
+                <div id="sidebarLoading" class="loading">
+                    <div class="spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </ul>
+        </div>
+
+        <div class="main-content" id="mainContent">
+            <div id="loading" class="loading">
+                <div class="spinner"></div>
+                <p>请选择左侧日期查看详细报告</p>
+            </div>
+            <div id="reportContent" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentResult = null;
+
+        // Load result list on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadResultList();
+        });
+
+        async function loadResultList() {
+            try {
+                const response = await fetch('/api/results');
+                const results = await response.json();
+
+                const listEl = document.getElementById('resultList');
+                // Clear existing content
+                listEl.innerHTML = '';
+
+                if (results.length === 0) {
+                    listEl.innerHTML = '<div class="no-results"><p>暂无分析结果</p><p>上传CSV开始分析吧</p></div>';
+                    return;
+                }
+
+                results.forEach((result, index) => {
+                    const item = document.createElement('li');
+                    item.className = 'result-item' + (index === 0 ? ' active' : '');
+                    item.innerHTML = `
+                        <div style="display: flex; justify-content: space-between; align-items: start;">
+                            <div>
+                                <div class="result-date">${result.date}</div>
+                                <div class="result-time">更新于 ${result.modified} (${result.size} KB)</div>
+                            </div>
+                            <button class="delete-btn" onclick="event.stopPropagation(); deleteResult('${result.filename}')">删除</button>
+                        </div>
+                    `;
+                    item.addEventListener('click', () => {
+                        document.querySelectorAll('.result-item').forEach(i => i.classList.remove('active'));
+                        item.classList.add('active');
+                        loadResult(result.filename);
+                    });
+                    listEl.appendChild(item);
+
+                    // Load latest automatically
+                    if (index === 0) {
+                        loadResult(result.filename);
+                    }
+                });
+            } catch (error) {
+                console.error('Failed to load result list:', error);
+                const listEl = document.getElementById('resultList');
+                list.innerHTML = '<div class="no-results"><p style="color: #e74c3c;">加载失败</p></div>';
+            }
+        }
+
+        async function loadResult(filename) {
+            showLoading();
+
+            try {
+                const response = await fetch(`/api/result/${filename}`);
+                const data = await response.json();
+                currentResult = data;
+                renderReport(data);
+            } catch (error) {
+                console.error('Failed to load result:', error);
+                document.getElementById('loading').style.display = 'block';
+                document.getElementById('reportContent').style.display = 'none';
+                document.getElementById('loading').innerHTML = '<p style="color: #e74c3c;">加载失败，请重试</p>';
+            }
+        }
+
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('reportContent').style.display = 'none';
+        }
+
+        function renderReport(data) {
+            document.getElementById('loading').style.display = 'none';
+            const reportEl = document.getElementById('reportContent');
+            reportEl.style.display = 'block';
+
+            let html = '';
+
+            // Header with success status
+            const success = data.success || false;
+            html += `
+                <div class="report-section">
+                    <span class="success-badge ${success ? 'success-yes' : 'success-no'}">
+                        ${success ? '✅ 分析完成' : '❌ 分析未完成'}
+                    </span>
+                    ${data.completed_steps ? `
+                        <div class="completed-steps">
+                            ${data.completed_steps.map(step => `<span class="step-tag">${step}</span>`).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+
+            // Final message if analysis stopped early
+            if (data.final_message) {
+                html += `
+                    <div class="report-section">
+                        <h2>📄 分析结论</h2>
+                        <div class="executive-summary">${escapeHtml(data.final_message)}</div>
+                    </div>
+                `;
+            }
+
+            // Executive Summary
+            if (data.executive_summary) {
+                html += `
+                    <div class="report-section">
+                        <h2>📈 核心结论</h2>
+                        <div class="executive-summary">${escapeHtml(data.executive_summary)}</div>
+                    </div>
+                `;
+            }
+
+            // Reports by role (tabs)
+            if (data.reports && Object.keys(data.reports).length > 0) {
+                const roles = Object.keys(data.reports);
+
+                html += `<div class="report-section"><h2>📝 分角色报告</h2>`;
+                html += `<div class="tab-container">`;
+
+                roles.forEach((role, index) => {
+                    html += `<button class="tab ${index === 0 ? 'active' : ''}" onclick="switchTab('${role}')">${getRoleName(role)}</button>`;
+                });
+
+                html += `</div>`;
+
+                roles.forEach((role, index) => {
+                    const report = data.reports[role];
+                    html += `
+                        <div id="tab-${role}" class="tab-content ${index === 0 ? 'active' : ''}">
+                            <div class="report-content">${escapeHtml(report.content || JSON.stringify(report, null, 2))}</div>
+                        </div>
+                    `;
+                });
+
+                html += `</div>`;
+            }
+
+            // Quality Review
+            if (data.quality_review) {
+                const qr = data.quality_review;
+                const confidence = qr.overall_confidence || 0;
+                let qualityClass = 'quality-low';
+                if (confidence >= 8) qualityClass = 'quality-high';
+                else if (confidence >= 5) qualityClass = 'quality-medium';
+
+                html += `
+                    <div class="report-section">
+                        <h2>🔍 质量检查</h2>
+                        <span class="quality-badge ${qualityClass}">
+                            置信度: ${confidence}/10
+                        </span>
+                        <p><strong>分析完整性:</strong> ${qr.is_analysis_complete ? '✅ 完整' : '⚠️ 不完整'}</p>
+                        <p><strong>总结:</strong> ${escapeHtml(qr.review_summary || '')}</p>
+                        ${qr.missing_checks && qr.missing_checks.length > 0 ? `
+                            <div class="missing-checks">
+                                <strong>未完成检查项:</strong>
+                                <ul>
+                                    ${qr.missing_checks.map(check => `<li>${escapeHtml(check)}</li>`).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+
+            // Raw data (collapsible)
+            html += `
+                <div class="report-section">
+                    <details>
+                        <summary><h3 style="display: inline;">🔍 查看原始 JSON</h3></summary>
+                        <pre style="background: #f8f9fa; padding: 15px; border-radius: 4px; overflow-x: auto; margin-top: 10px; font-size: 0.85rem;">${escapeHtml(JSON.stringify(data, null, 2))}</pre>
+                    </details>
+                </div>
+            `;
+
+            reportEl.innerHTML = html;
+        }
+
+        function switchTab(role) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById(`tab-${role}`).classList.add('active');
+        }
+
+        function getRoleName(role) {
+            const roleNames = {
+                '运营': '👋 运营报告',
+                '算法': '🧮 算法报告',
+                '产品': '📦 产品报告'
+            };
+            return roleNames[role] || role;
+        }
+
+        function escapeHtml(text) {
+            if (typeof text !== 'string') {
+                text = JSON.stringify(text, null, 2);
+            }
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // === CSV Upload Functions ===
+        let selectedFile = null;
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) {
+                selectedFile = null;
+                document.getElementById('fileLabel').textContent = '点击选择 CSV 文件';
+                document.getElementById('uploadBtn').disabled = true;
+                return;
+            }
+
+            selectedFile = file;
+            document.getElementById('fileLabel').textContent = file.name;
+            document.getElementById('uploadBtn').disabled = false;
+            document.getElementById('uploadBtn').textContent = `分析 ${file.name}`;
+
+            // Try to extract date from filename
+            const dateMatch = file.name.match(/(\d{4}-\d{2}-\d{2})/);
+            if (dateMatch && !document.getElementById('targetDateInput').value) {
+                document.getElementById('targetDateInput').value = dateMatch[1];
+            }
+        }
+
+        async function uploadAndAnalyze() {
+            if (!selectedFile) return;
+
+            const btn = document.getElementById('uploadBtn');
+            const status = document.getElementById('uploadStatus');
+            btn.disabled = true;
+            btn.textContent = '分析中...';
+            status.style.display = 'block';
+            status.textContent = '正在上传并运行分析，请耐心等待...';
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            const targetDate = document.getElementById('targetDateInput').value;
+            if (targetDate) {
+                formData.append('target_date', targetDate);
+            }
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (!result.success) {
+                    status.style.color = '#e74c3c';
+                    status.textContent = `分析失败: ${result.error}`;
+                    btn.disabled = false;
+                    return;
+                }
+
+                status.style.color = '#27ae60';
+                status.textContent = `分析完成! 日期: ${result.target_date}`;
+
+                // Reload result list and show the new result
+                await loadResultList();
+                renderReport(result.result);
+
+                // Reset form
+                selectedFile = null;
+                document.getElementById('fileLabel').textContent = '点击选择 CSV 文件';
+                document.getElementById('csvFileInput').value = '';
+                btn.disabled = true;
+                btn.textContent = '选择文件...';
+            } catch (error) {
+                status.style.color = '#e74c3c';
+                status.textContent = `错误: ${error.message}`;
+                console.error(error);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Handle drag and drop
+        document.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        document.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.csv'));
+            if (files.length > 0) {
+                selectedFile = files[0];
+                document.getElementById('fileLabel').textContent = selectedFile.name;
+                document.getElementById('uploadBtn').disabled = false;
+                document.getElementById('uploadBtn').textContent = `分析 ${selectedFile.name}`;
+
+                const dateMatch = selectedFile.name.match(/(\d{4}-\d{2}-\d{2})/);
+                if (dateMatch && !document.getElementById('targetDateInput').value) {
+                    document.getElementById('targetDateInput').value = dateMatch[1];
+                }
+            }
+        });
+
+        async function deleteResult(filename) {
+            if (!confirm(`确定要删除 ${filename} 吗？`)) return;
+
+            try {
+                const response = await fetch(`/api/delete/${filename}`, { method: 'DELETE' });
+                const result = await response.json();
+
+                if (result.success) {
+                    loadResultList();
+                    if (currentResult && currentResult.output_file === filename) {
+                        document.getElementById('loading').style.display = 'block';
+                        document.getElementById('reportContent').style.display = 'none';
+                    }
+                }
+            } catch (error) {
+                console.error('Delete failed:', error);
+                alert('删除失败');
+            }
+        }
+    </script>
+</body>
+</html>

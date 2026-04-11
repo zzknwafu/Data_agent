@@ -100,10 +100,10 @@ class DataProbeSubAgent(BaseSubAgent):
 
         return issues
 
-    def _find_preliminary_anomalies(self, daily_cr: dict[str, Any]) -> list[str]:
+    def _find_preliminary_anomalies(self, daily_cr: list[dict[str, Any]]) -> list[str]:
         """Rule-based preliminary anomaly detection - deterministic."""
         observations: list[str] = []
-        daily_data = daily_cr.get("daily", [])
+        daily_data = daily_cr
 
         if not daily_data:
             return observations
